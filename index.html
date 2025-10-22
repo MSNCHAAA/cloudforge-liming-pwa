@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>CloudForge 雲匠・黎明清境水庫（PWA v4.1）</title>
+
+<!-- PWA 基本設定 -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#081021">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CloudForge 雲匠・黎明清境水庫">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<style>
+:root{
+  --bg:#081021;--panel:#101a36;--border:#1e2b52;--txt:#eaf2ff;
+  --on:#ff4d5e;--rest:#43e06a;--warn:#ffd14a;--pink:#ff8ad6;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:linear-gradient(180deg,#0b1222,#0a1528);
+  color:var(--txt);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+
+/* 背景：內嵌 SVG（你的私人標記樣式） */
+#bg{
+  position:fixed; inset:0; z-index:-1; opacity:.35; pointer-events:none;
+}
+#bg svg{width:100%; height:100%; display:block}
+
+header{
+  padding:14px 16px; text-align:center; background:#0a1428cc;
+  font-weight:700; font-size:18px; letter-spacing:1px; position:sticky; top:0; backdrop-filter:saturate(1.2) blur(6px)
+}
+.wrapper{padding:10px 10px 22px 10px}
+.section{
+  background:var(--panel); border:1px solid var(--border); border-radius:14px;
+  padding:12px; margin:12px 0; box-shadow:0 8px 24px rgba(0,0,0,.35)
+}
+h2{margin:4px 0 8px; font-size:15px; text-align:center}
+.alerts{display:flex; justify-content:center; gap:18px; margin:6px 0 8px}
+.alert{display:flex; align-items:center; gap:6px; font-size:12px; opacity:.35}
+.alert.on{opacity:1}
+.dot{width:10px; height:10px; border-radius:50%; background:#444}
+.alert.red .dot{background:var(--on)}
+.alert.yellow .dot{background:var(--warn)}
+
+.water{
+  width:min(68vw,320px); height:160px; margin:8px auto 6px; border-radius:20px;
+  background:#0b1432; border:1px solid #21305a; overflow:hidden;
+  display:flex; flex-direction:column; justify-content:flex-end; align-items:stretch; padding:6px 10px;
+}
+.segment{width:100%; height:20%; background:#2c3555; opacity:.25; border-radius:10px; margin:3px 0}
+.segment.on{opacity:1; box-shadow:0 0 10px currentColor}
+.segment.green{background:var(--rest); color:var(--rest)}
+.segment.yellow{background:var(--warn); color:var(--warn)}
+.segment.pink{background:var(--pink); color:var(--pink)}
+.segment.red{background:var(--on); color:var(--on)}
+.percent{text-align:center; font-size:14px; margin-top:4px}
+
+.pump-row{display:flex; justify-content:space-between; gap:8px; margin-top:8px}
+button{
+  flex:1; padding:10px 12px; border-radius:10px; border:1px solid #3a4a7a;
+  background:#1a2444; color:var(--txt); font-size:14px; font-weight:600
+}
+.led{width:12px; height:12px; border-radius:50%; display:inline-block; margin-right:6px; vertical-align:-2px}
+.led.red{background:var(--on)} .led.green{background:var(--rest)} .led.yellow{background:var(--warn)}
+.blink{animation:blink .75s linear infinite}
+@keyframes blink{0%{opacity:1}50%{opacity:.3}100%{opacity:1}}
+
+footer{text-align:center; font-size:12px; opacity:.6; padding:12px 0 16px}
+</style>
+</head>
+<body>
+
+<!-- 內嵌背景（你的私人標記：綠色科技風） -->
+<div id="bg">
+  <svg viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#0b1222"/><stop offset="100%" stop-color="#0a1528"/>
+      </linearGradient>
+      <radialGradient id="a" cx="50%" cy="50%" r="60%">
+        <stop offset="0%" stop-color="#43e06a" stop-opacity=".9"/>
+        <stop offset="100%" stop-color="#43e06a" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#bgGrad)"/>
+    <g opacity=".18" fill="#43e06a">
+      <circle cx="220" cy="220" r="120"/><circle cx="1380" cy="300" r="150"/>
+      <circle cx="880" cy="720" r="120"/><circle cx="420" cy="660" r="90"/>
+    </g>
+    <g opacity=".3">
+      <circle cx="1200" cy="760" r="140" fill="url(#a)"/>
+      <circle cx="300" cy="160" r="100" fill="url(#a)"/>
+    </g>
+    <text x="50%" y="92%" fill="#eaf2ff" font-size="28" text-anchor="middle" opacity=".3">CloudForge 雲匠・黎明清境水庫</text>
+  </svg>
+</div>
+
+<header>CloudForge 雲匠・黎明清境水庫（PWA v4.1 手機版）</header>
+
+<div class="wrapper" id="container"></div>
+
+<footer>© CloudForge 雲匠・手持模擬系統 v4.1（可加入主畫面／離線可用）</footer>
+
+<script>
+// --- 水位資料與層級（下=0，上=100；由下往上填滿） ---
+let waterData = { low: 30, mid: 70, high: 92 };
+const levels = [
+  { key:"low",  name:"低層（車子路水庫）" },
+  { key:"mid",  name:"中層（57巷中繼站）" },
+  { key:"high", name:"高層（觀天下A水庫）" }
+];
+
+// --- 動態建立三層 UI ---
+const container = document.getElementById('container');
+levels.forEach(L=>{
+  const div = document.createElement('div');
+  div.className = 'section';
+  div.innerHTML = `
+    <h2>${L.name}</h2>
+    <div class="alerts">
+      <div class="alert red" id="alertR-${L.key}"><div class="dot"></div>紅燈（溢水）</div>
+      <div class="alert yellow" id="alertY-${L.key}"><div class="dot"></div>黃燈（缺水）</div>
+    </div>
+    <div class="water" id="water-${L.key}">
+      ${[1,2,3,4,5].map(()=>'<div class="segment"></div>').join('')}
+    </div>
+    <div class="percent" id="pct-${L.key}">0%</div>
+    <div class="pump-row">
+      <button onclick="setPump('${L.key}',1,'on')"><span class="led red"></span>啟動</button>
+      <button onclick="setPump('${L.key}',1,'rest')"><span class="led green"></span>休息</button>
+      <button onclick="setPump('${L.key}',1,'fault')"><span class="led yellow"></span>故障</button>
+    </div>`;
+  container.appendChild(div);
+});
+
+// --- 顏色分級（最新規格） ---
+function bandColor(p){
+  if(p>=95) return 'red';    // 溢水警報
+  if(p>=90) return 'pink';   // 高水位預警
+  if(p>=80) return 'yellow'; // 輕度警戒
+  if(p>=40) return 'green';  // 正常
+  return 'yellow';           // 缺水警報
+}
+
+// --- 渲染水位：自下而上點亮 ---
+function renderWater(k){
+  const p = Math.max(0, Math.min(100, Number(waterData[k]||0)));
+  const col = document.getElementById(`water-${k}`);
+  const segs = col.querySelectorAll('.segment');
+  segs.forEach(s=>s.className='segment');
+  const c = bandColor(p);
+  const lit = Math.min(5, Math.ceil(Math.min(p,100)/20));
+  for(let i=0;i<lit;i++) segs[segs.length-1-i].classList.add('on', c);
+  document.getElementById(`pct-${k}`).textContent = p.toFixed(0)+'%';
+
+  // 警報燈：>=95 紅燈；<40 黃燈
+  const r = document.getElementById(`alertR-${k}`);
+  const y = document.getElementById(`alertY-${k}`);
+  r.classList.toggle('on', p>=95);
+  y.classList.toggle('on', p<40);
+  r.classList.toggle('blink', p>=95); // 紅燈閃爍
+}
+
+// --- 馬達按鈕（先做本地模擬） ---
+function setPump(layer, n, mode){
+  // 這裡先用提示模擬；日後可接 MQTT 發布
+  const map = {on:'啟動', rest:'休息', fault:'故障'};
+  alert(`${layer} 層 馬達 ${n}：${map[mode]||mode}`);
+}
+
+// --- 暴露給未來 ESP32 使用：updateFromESP({low,mid,high}) ---
+window.updateFromESP = function(payload){
+  ['low','mid','high'].forEach(k=>{
+    if(payload[k]!==undefined) waterData[k] = Number(payload[k]);
+    renderWater(k);
+  });
+};
+
+// 首次渲染
+['low','mid','high'].forEach(renderWater);
+
+// --- 註冊 Service Worker（PWA 離線） ---
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./service-worker.js').catch(console.error);
+  });
+}
+</script>
+</body>
+</html>
